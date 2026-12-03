@@ -1,6 +1,6 @@
 # SigmaOS-artwork-share
 
-Artwork sharing for SigmaOS inspired by Linux Mint
+Artwork sharing for SigmaOS SigmaOS-native component
 
 - **Category:** Utilities
 - **Engine:** artwork_sharer
