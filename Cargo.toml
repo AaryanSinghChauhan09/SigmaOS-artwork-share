@@ -8,3 +8,7 @@ description = "SigmaOS artwork-share component"
 [lib]
 name = "sigmaos_artwork_share"
 path = "src/lib.rs"
+
+[[bin]]
+name = "SigmaOS-artwork-share"
+path = "src/main.rs"

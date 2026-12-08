@@ -1,240 +1,129 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS-artwork-share: mint artwork share component model.
+//! SigmaOS-artwork-share — shared desktop artwork inventory.
 //!
-//! Real implementation: shares, events, validation, deterministic storage.
-//! Replaces the placeholder stub.
+//! Detects installed artwork packages (mint-artwork, distro
+//! backgrounds), shared artwork dirs, and per-package asset
+//! counts so artwork can be shared/served consistently.
 
 use std::collections::BTreeMap;
-use std::fmt;
+use std::path::Path;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Share {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    pub detail: String,
+/// Standard artwork roots with their purpose.
+pub const ART_ROOTS: &[(&str, &str)] = &[
+    ("/usr/share/backgrounds", "wallpapers"),
+    ("/usr/share/pixmaps", "pixmaps"),
+    ("/usr/share/icons", "icons"),
+    ("/usr/share/cursors", "cursors"),
+    ("/usr/share/sounds", "sounds"),
+];
+
+/// Image extensions.
+pub const IMG: &[&str] = &["png", "jpg", "jpeg", "webp", "svg", "bmp", "gif", "xpm"];
+pub const SND: &[&str] = &["ogg", "oga", "wav", "mp3", "flac"];
+
+/// Count files by extension in a dir (one level).
+pub fn count_by_ext(dir: &Path) -> BTreeMap<String, usize> {
+    let mut m = BTreeMap::new();
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return m;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if !p.is_file() {
+            continue;
+        }
+        if let Some(ext) = p.extension().and_then(|x| x.to_str()) {
+            *m.entry(ext.to_lowercase()).or_insert(0) += 1;
+        }
+    }
+    m
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub id: String,
-    pub subject: String,
-    pub detail: String,
-    pub timestamp: u64,
+/// Count image vs sound assets in a root.
+pub fn asset_counts(dir: &Path) -> (usize, usize) {
+    let m = count_by_ext(dir);
+    let imgs = IMG.iter().map(|e| m.get(*e).copied().unwrap_or(0)).sum();
+    let snds = SND.iter().map(|e| m.get(*e).copied().unwrap_or(0)).sum();
+    (imgs, snds)
 }
 
-#[derive(Debug)]
-pub enum MintArtworkShareError {
-    EmptyShareName,
-    DuplicateShare(String),
-    EmptyEventSubject,
-    Io(std::io::Error),
-    CorruptLine(usize),
+/// Inventory all standard roots.
+pub fn inventory() -> Vec<(String, String, usize, usize)> {
+    ART_ROOTS
+        .iter()
+        .map(|(dir, purpose)| {
+            let (imgs, snds) = asset_counts(Path::new(dir));
+            (dir.to_string(), purpose.to_string(), imgs, snds)
+        })
+        .collect()
 }
 
-impl fmt::Display for MintArtworkShareError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyShareName => write!(f, "share name must not be empty"),
-            Self::DuplicateShare(id) => write!(f, "duplicate share {:?}", id),
-            Self::EmptyEventSubject => write!(f, "event subject must not be empty"),
-            Self::Io(e) => write!(f, "io error: {e}"),
-            Self::CorruptLine(n) => write!(f, "corrupt store line {n}"),
-        }
+/// Detect artwork-related packages via dpkg.
+pub fn artwork_packages() -> Vec<String> {
+    let out = std::process::Command::new("dpkg-query")
+        .args(["-W", "-f=${Package}\n"])
+        .arg("*")
+        .output();
+    match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .filter(|l| {
+                let low = l.to_lowercase();
+                low.contains("artwork")
+                    || low.contains("wallpaper")
+                    || low.contains("background")
+                    || low.contains("icon-theme")
+            })
+            .map(str::to_string)
+            .collect(),
+        _ => vec![],
     }
 }
 
-impl std::error::Error for MintArtworkShareError {}
-
-pub struct MintArtworkShare {
-    pub name: String,
-    shares: BTreeMap<String, Share>,
-    events: BTreeMap<String, Event>,
-}
-
-impl MintArtworkShare {
-    pub fn new(name: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            shares: BTreeMap::new(),
-            events: BTreeMap::new(),
-        }
-    }
-
-    pub fn add_share(&mut self, item: Share) -> Result<(), MintArtworkShareError> {
-        if item.name.trim().is_empty() {
-            return Err(MintArtworkShareError::EmptyShareName);
-        }
-        let id = item.id.clone();
-        if self.shares.contains_key(&id) {
-            return Err(MintArtworkShareError::DuplicateShare(id.clone()));
-        }
-        self.shares.insert(id, item);
-        Ok(())
-    }
-
-    pub fn share_count(&self) -> usize {
-        self.shares.len()
-    }
-
-    pub fn get_share(&self, id: &str) -> Option<&Share> {
-        self.shares.get(id)
-    }
-
-    pub fn add_event(&mut self, event: Event) -> Result<(), MintArtworkShareError> {
-        if event.subject.trim().is_empty() {
-            return Err(MintArtworkShareError::EmptyEventSubject);
-        }
-        self.events.insert(event.id.clone(), event);
-        Ok(())
-    }
-
-    pub fn event_count(&self) -> usize {
-        self.events.len()
-    }
-
-    pub fn get_event(&self, id: &str) -> Option<&Event> {
-        self.events.get(id)
-    }
-    /// Iterate all items in deterministic (id-sorted) order.
-    pub fn shares(&self) -> impl Iterator<Item = &Share> {
-        self.shares.values()
-    }
-
-    /// Iterate all events in deterministic (id-sorted) order.
-    pub fn events(&self) -> impl Iterator<Item = &Event> {
-        self.events.values()
-    }
-
-    /// Persist items and events to `path` in a tab-separated text format.
-    /// Field tabs/newlines are flattened to spaces on write.
-    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
-        let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
-        let mut out = String::new();
-        for it in self.shares.values() {
-            out.push_str(&format!(
-                "M\t{}\t{}\t{}\t{}\n",
-                flat(&it.id),
-                flat(&it.name),
-                flat(&it.kind),
-                flat(&it.detail)
-            ));
-        }
-        for e in self.events.values() {
-            out.push_str(&format!(
-                "E\t{}\t{}\t{}\t{}\n",
-                flat(&e.id),
-                flat(&e.subject),
-                flat(&e.detail),
-                e.timestamp
-            ));
-        }
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(path, out)
-    }
-
-    /// Load items and events previously written by `save_to`.
-    /// Missing files yield an empty store; malformed lines are rejected.
-    pub fn load_from(path: &std::path::Path) -> Result<Self, MintArtworkShareError> {
-        let mut store = Self::new("default");
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(store),
-            Err(e) => return Err(MintArtworkShareError::Io(e)),
-        };
-        for (lineno, line) in text.lines().enumerate() {
-            let bad = || MintArtworkShareError::CorruptLine(lineno + 1);
-            let fields: Vec<&str> = line.split('\t').collect();
-            match fields.as_slice() {
-                ["M", id, name, kind, detail] => {
-                    store
-                        .add_share(Share {
-                            id: (*id).into(),
-                            name: (*name).into(),
-                            kind: (*kind).into(),
-                            detail: (*detail).into(),
-                        })
-                        .map_err(|_| bad())?;
-                }
-                ["E", id, subject, detail, ts] => {
-                    let timestamp = ts.parse::<u64>().map_err(|_| bad())?;
-                    store
-                        .add_event(Event {
-                            id: (*id).into(),
-                            subject: (*subject).into(),
-                            detail: (*detail).into(),
-                            timestamp,
-                        })
-                        .map_err(|_| bad())?;
-                }
-                _ => return Err(bad()),
+/// Share-readiness: roots that exist and have images.
+pub fn shareable() -> Vec<String> {
+    ART_ROOTS
+        .iter()
+        .filter_map(|(dir, purpose)| {
+            let (imgs, _) = asset_counts(Path::new(dir));
+            if imgs > 0 {
+                Some(format!("{dir} ({purpose}): {imgs} images"))
+            } else {
+                None
             }
-        }
-        Ok(store)
-    }
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
-    fn sample_share(id: &str, name: &str) -> Share {
-        Share {
-            id: id.into(),
-            name: name.into(),
-            kind: "default".into(),
-            detail: String::new(),
-        }
+    #[test]
+    fn count_exts() {
+        let d = std::env::temp_dir().join(format!("artshare-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("a.png"), "x").unwrap();
+        fs::write(d.join("b.PNG"), "x").unwrap();
+        fs::write(d.join("c.txt"), "x").unwrap();
+        let m = count_by_ext(&d);
+        assert_eq!(m.get("png"), Some(&2));
+        assert_eq!(m.get("txt"), Some(&1));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn test_create() {
-        let m = MintArtworkShare::new("MintArtworkShare");
-        assert_eq!(m.name, "MintArtworkShare");
-        assert_eq!(m.share_count(), 0);
-        assert_eq!(m.event_count(), 0);
-    }
-
-    #[test]
-    fn test_add_share() {
-        let mut m = MintArtworkShare::new("MintArtworkShare");
-        m.add_share(sample_share("a1", "Alpha")).unwrap();
-        assert_eq!(m.share_count(), 1);
-        assert!(m.get_share("a1").is_some());
-    }
-
-    #[test]
-    fn test_empty_name_rejected() {
-        let mut m = MintArtworkShare::new("MintArtworkShare");
-        assert!(m.add_share(sample_share("x", "   ")).is_err());
-    }
-
-    #[test]
-    fn test_duplicate_rejected() {
-        let mut m = MintArtworkShare::new("MintArtworkShare");
-        m.add_share(sample_share("x", "One")).unwrap();
-        assert!(m.add_share(sample_share("x", "Two")).is_err());
-    }
-
-    #[test]
-    fn test_event_validation() {
-        let mut m = MintArtworkShare::new("MintArtworkShare");
-        let bad = Event {
-            id: "e1".into(),
-            subject: "".into(),
-            detail: String::new(),
-            timestamp: 0,
-        };
-        assert!(m.add_event(bad).is_err());
-        let good = Event {
-            id: "e1".into(),
-            subject: "boot".into(),
-            detail: String::new(),
-            timestamp: 1,
-        };
-        m.add_event(good).unwrap();
-        assert_eq!(m.event_count(), 1);
+    fn asset_counts_split() {
+        let d = std::env::temp_dir().join(format!("artshare2-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("w.jpg"), "x").unwrap();
+        fs::write(d.join("s.ogg"), "x").unwrap();
+        let (i, s) = asset_counts(&d);
+        assert_eq!((i, s), (1, 1));
+        let _ = fs::remove_dir_all(&d);
     }
 }
