@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-artwork-share — shared desktop artwork inventory.
 //!
 //! Detects installed artwork packages (mint-artwork, distro
