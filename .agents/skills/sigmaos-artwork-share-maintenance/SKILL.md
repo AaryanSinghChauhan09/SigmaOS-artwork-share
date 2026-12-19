@@ -1,6 +1,6 @@
 ---
 name: sigmaos-artwork-share-maintenance
-description: Maintain SigmaOS-artwork-share (system): Artwork sharing for SigmaOS SigmaOS-native component
+description: "Maintain SigmaOS-artwork-share (system): Artwork sharing for SigmaOS SigmaOS-native component"
 ---
 
 # SigmaOS-artwork-share Maintenance & Parity Skill
