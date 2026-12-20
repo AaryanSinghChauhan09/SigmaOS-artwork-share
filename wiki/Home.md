@@ -1,6 +1,6 @@
 # SigmaOS-artwork-share
 
-Artwork sharing for SigmaOS SigmaOS-native component
+SigmaOS-artwork-share — shared desktop artwork inventory.
 
 ## Overview
 
