@@ -7,7 +7,7 @@ description = "SigmaOS-artwork-share — shared desktop artwork inventory"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["SigmaOS-artwork-share", "sigmaos-artwork-share"]
 depends_on = ["SigmaOS-system"]
 
 [maturity]
