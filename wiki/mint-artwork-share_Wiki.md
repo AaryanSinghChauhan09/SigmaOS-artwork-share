@@ -1,10 +1,10 @@
 # SigmaOS-artwork-share Component Wiki
 
-Artwork sharing for SigmaOS SigmaOS-native component
+SigmaOS-artwork-share — shared desktop artwork inventory
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `SigmaOS-artwork-share`, `sigmaos-artwork-share`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
