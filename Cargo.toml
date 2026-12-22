@@ -3,7 +3,7 @@ name = "sigmaos-artwork-share"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS artwork-share component"
+description = "SigmaOS-artwork-share — shared desktop artwork inventory"
 
 [lib]
 name = "sigmaos_artwork_share"
