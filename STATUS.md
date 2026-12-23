@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS-artwork-share — shared desktop artwork inventory
+- **Description:** Shared desktop artwork inventory
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-artwork-share` · Version `0.1.0` · Kind `artwork_sharer` · Category `Utilities`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

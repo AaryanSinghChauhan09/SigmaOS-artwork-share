@@ -1,6 +1,6 @@
 # SigmaOS-artwork-share Component Wiki
 
-SigmaOS-artwork-share — shared desktop artwork inventory
+Shared desktop artwork inventory
 
 ## Component contract
 

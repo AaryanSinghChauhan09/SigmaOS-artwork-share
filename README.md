@@ -1,6 +1,6 @@
 # SigmaOS-artwork-share
 
-- **Description:** SigmaOS-artwork-share — shared desktop artwork inventory
+- **Description:** Shared desktop artwork inventory
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~148 non-empty LOC
 - **Tests:** `tests/` present
